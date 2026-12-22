@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dar Life 3D</title>
+    <style>
+        :root {
+            --bg-color: #e0e5ec;
+            --text-color: #2d3436;
+            --accent-color: #0984e3;
+            --shadow-dark: #a3b1c6;
+            --shadow-light: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            font-size: 12px;
+            color: black;
+        }
+
+        /* Claymorphism Utility Classes */
+        .clay-panel {
+            background: var(--bg-color);
+            border-radius: 24px;
+            box-shadow: 12px 12px 24px var(--shadow-dark), -12px -12px 24px var(--shadow-light);
+            padding: 24px;
+        }
+
+        .clay-btn {
+            background: var(--bg-color);
+            border: none;
+            border-radius: 16px;
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-color);
+            cursor: pointer;
+            box-shadow: 6px 6px 12px var(--shadow-dark), -6px -6px 12px var(--shadow-light);
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .clay-btn:active {
+            box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+        }
+
+        .clay-input {
+            background: var(--bg-color);
+            border: none;
+            border-radius: 12px;
+            padding: 12px 16px;
+            width: 100%;
+            box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+            outline: none;
+            font-size: 14px;
+        }
+
+        /* Layout */
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .screen { display: none; width: 400px; max-width: 90%; }
+        .screen.active { display: block; }
+
+        #game-canvas {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+        }
+
+        .hud {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 20;
+            display: none;
+        }
+        
+        .hud.active { display: block; }
+
+        svg { width: 20px; height: 20px; fill: var(--text-color); }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+
+    <div id="ui-layer">
+        <!-- Login Screen -->
+        <div id="login-screen" class="screen active clay-panel">
+            <h2 style="margin-top:0; text-align:center;">Dar Life 3D</h2>
+            <p style="text-align:center; margin-bottom:20px;">Enter the streets of Dar es Salaam</p>
+            <input type="text" id="username" class="clay-input" placeholder="Full Name" style="margin-bottom:15px;">
+            <input type="text" id="phone" class="clay-input" placeholder="2557XXXXXXXX (Phone as Password)" style="margin-bottom:20px;">
+            <button class="clay-btn" style="width:100%; justify-content:center;" onclick="handleLogin()">
+                <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                Enter City
+            </button>
+            <p id="login-error" style="color: red; text-align: center; display: none; margin-top: 10px;"></p>
+        </div>
+
+        <!-- Lobby Screen -->
+        <div id="lobby-screen" class="screen clay-panel">
+            <h2 style="margin-top:0;">Discover Lobbies</h2>
+            <div id="lobby-list" style="margin-bottom: 20px; max-height: 200px; overflow-y: auto;">
+                <!-- Lobbies injected here -->
+            </div>
+            <button class="clay-btn" style="width:100%; justify-content:center; margin-bottom:10px;" onclick="createLobby()">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                Create New Lobby
+            </button>
+            <button class="clay-btn" style="width:100%; justify-content:center;" onclick="inviteFriend()">
+                <svg viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                Invite Friends
+            </button>
+        </div>
+    </div>
+
+    <!-- In-Game HUD -->
+    <div id="game-hud" class="hud clay-panel">
+        <div style="display: flex; gap: 15px;">
+            <button class="clay-btn" onclick="switchVehicle('car')">
+                <svg viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
+                Car
+            </button>
+            <button class="clay-btn" onclick="switchVehicle('bike')">
+                <svg viewBox="0 0 24 24"><path d="M15.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM5 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5zm5.8-10l2.4-2.4.8.8c1.3 1.3 3 2.1 5 2.1V9c-1.5 0-2.7-.6-3.6-1.5l-1.9-1.9c-.5-.4-1-.6-1.6-.6s-1.1.2-1.4.6L7.8 8.4c-.4.4-.6.9-.6 1.4 0 .6.2 1.1.6 1.4L11 14v5h2v-6.2l-2.2-2.3zM19 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5z"/></svg>
+                Bodaboda
+            </button>
+        </div>
+    </div>
+
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // --- AUTHENTICATION & LOBBY LOGIC ---
+        const user = { name: '', phone: '' };
+
+        function handleLogin() {
+            const name = document.getElementById('username').value;
+            const phone = document.getElementById('phone').value;
+            const errorEl = document.getElementById('login-error');
+
+            // Validate 255 + 9 digits
+            const phoneRegex = /^255\d{9}$/;
+            if (!name || !phoneRegex.test(phone)) {
+                errorEl.textContent = 'Name required. Phone must be 255 followed by 9 digits.';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            user.name = name;
+            user.phone = phone;
+            errorEl.style.display = 'none';
+            
+            document.getElementById('login-screen').classList.remove('active');
+            document.getElementById('lobby-screen').classList.add('active');
+            loadLobbies();
+        }
+
+        function loadLobbies() {
+            // Supabase integration would go here to fetch lobbies
+            const lobbyList = document.getElementById('lobby-list');
+            lobbyList.innerHTML = `
+                <div class="clay-panel" style="padding: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                    <span>Kariakoo Rush Hour (4/10)</span>
+                    <button class="clay-btn" style="padding: 8px 16px;" onclick="joinLobby('lobby_1')">Join</button>
+                </div>
+                <div class="clay-panel" style="padding: 15px; display: flex; justify-content: space-between; align-items: center;">
+                    <span>Coco Beach Cruise (2/10)</span>
+                    <button class="clay-btn" style="padding: 8px 16px;" onclick="joinLobby('lobby_2')">Join</button>
+                </div>
+            `;
+        }
+
+        function createLobby() { alert('Creating lobby via Supabase...'); }
+        function inviteFriend() { alert('Generating invite link...'); }
+
+        function joinLobby(id) {
+            document.getElementById('lobby-screen').classList.remove('active');
+            document.getElementById('game-hud').classList.add('active');
+            initGame();
+            connectWebSocket(id);
+        }
+
+        // --- 3D GAME ENGINE (THREE.JS) ---
+        let scene, camera, renderer, playerVehicle;
+        let keys = { w: false, a: false, s: false, d: false };
+        let velocity = 0;
+        let steering = 0;
+
+        function initGame() {
+            const canvas = document.getElementById('game-canvas');
+            
+            // Scene Setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB); // Dar sky blue
+            scene.fog = new THREE.Fog(0x87CEEB, 20, 150);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, 10);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+
+            // Lighting (Sun over Dar)
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(50, 100, 50);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            // Environment: Ground & BRT Lane
+            const groundGeo = new THREE.PlaneGeometry(200, 200);
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x556b2f }); // Grass/dirt
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Asphalt Road
+            const roadGeo = new THREE.PlaneGeometry(20, 200);
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+            const road = new THREE.Mesh(roadGeo, roadMat);
+            road.rotation.x = -Math.PI / 2;
+            road.position.y = 0.01;
+            scene.add(road);
+
+            // BRT Lane (Red/Brownish asphalt typical of Dar BRT)
+            const brtGeo = new THREE.PlaneGeometry(6, 200);
+            const brtMat = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+            const brt = new THREE.Mesh(brtGeo, brtMat);
+            brt.rotation.x = -Math.PI / 2;
+            brt.position.set(-7, 0.02, 0);
+            scene.add(brt);
+
+            // Kariakoo Market Stalls (Simple boxes for prototype)
+            for (let i = 0; i < 10; i++) {
+                const stallGeo = new THREE.BoxGeometry(4, 3, 4);
+                const stallMat = new THREE.MeshStandardMaterial({ color: Math.random() * 0xffffff });
+                const stall = new THREE.Mesh(stallGeo, stallMat);
+                stall.position.set(15 + Math.random() * 10, 1.5, -50 + i * 10);
+                stall.castShadow = true;
+                scene.add(stall);
+            }
+
+            // Player Vehicle (Placeholder Car)
+            createVehicle('car');
+
+            // Controls
+            window.addEventListener('keydown', (e) => keys[e.key.toLowerCase()] = true);
+            window.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
+            window.addEventListener('resize', onWindowResize);
+
+            animate();
+            initAudio();
+        }
+
+        function createVehicle(type) {
+            if (playerVehicle) scene.remove(playerVehicle);
+            
+            const group = new THREE.Group();
+            
+            if (type === 'car') {
+                // Car Body
+                const bodyGeo = new THREE.BoxGeometry(2, 1, 4);
+                const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c }); // Dalala red
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = 1;
+                body.castShadow = true;
+                group.add(body);
+                
+                // Car Roof
+                const roofGeo = new THREE.BoxGeometry(1.8, 0.8, 2);
+                const roof = new THREE.Mesh(roofGeo, bodyMat);
+                roof.position.y = 1.9;
+                roof.position.z = -0.2;
+                group.add(roof);
+            } else if (type === 'bike') {
+                // Bodaboda Bike
+                const bikeBody = new THREE.BoxGeometry(0.5, 0.5, 2);
+                const bikeMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50 });
+                const bBody = new THREE.Mesh(bikeBody, bikeMat);
+                bBody.position.y = 1;
+                group.add(bBody);
+                
+                // Wheels
+                const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.2, 16);
+                const wheelMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+                const frontWheel = new THREE.Mesh(wheelGeo, wheelMat);
+                frontWheel.rotation.z = Math.PI / 2;
+                frontWheel.position.set(0, 0.5, 1);
+                group.add(frontWheel);
+                
+                const backWheel = frontWheel.clone();
+                backWheel.position.z = -1;
+                group.add(backWheel);
+            }
+            
+            playerVehicle = group;
+            playerVehicle.position.set(0, 0, 0);
+            scene.add(playerVehicle);
+        }
+
+        function switchVehicle(type) {
+            createVehicle(type);
+            velocity = 0;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (playerVehicle) {
+                // Physics / Movement
+                if (keys.w) velocity = Math.min(velocity + 0.05, 1.5);
+                else if (keys.s) velocity = Math.max(velocity - 0.05, -0.5);
+                else velocity *= 0.95;
+
+                if (keys.a) steering = Math.min(steering + 0.05, 0.8);
+                else if (keys.d) steering = Math.max(steering - 0.05, -0.8);
+                else steering *= 0.9;
+
+                playerVehicle.rotation.y += steering * (velocity / 2);
+                
+                const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(playerVehicle.quaternion);
+                playerVehicle.position.add(dir.multiplyScalar(velocity));
+
+                // Camera Follow
+                camera.position.lerp(new THREE.Vector3(
+                    playerVehicle.position.x - dir.x * 10,
+                    playerVehicle.position.y + 5,
+                    playerVehicle.position.z - dir.z * 10
+                ), 0.1);
+                camera.lookAt(playerVehicle.position);
+                
+                // Send position to backend via WebSocket (Mocked here)
+                // sendPosition(playerVehicle.position, playerVehicle.rotation.y);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- AUDIO ENGINE ---
+        let audioCtx;
+        function initAudio() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            // In a full build, load spatial audio for Dalala horns, BRT announcements, and engine revs
+        }
+
+        // --- WEBSOCKET MULTIPLAYER ---
+        let ws;
+        function connectWebSocket(lobbyId) {
+            // Connects to FastAPI backend
+            ws = new WebSocket(`ws://localhost:8000/ws/${lobbyId}/${user.phone}`);
+            
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                // Update other players' positions in the 3D scene
+                updateOtherPlayers(data);
+            };
+        }
+
+        function updateOtherPlayers(data) {
+            // Logic to render other players' cars/bikes in the Three.js scene
+        }
+    </script>
+</body>
+</html>
